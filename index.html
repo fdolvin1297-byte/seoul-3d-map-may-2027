@@ -77,5 +77,108 @@ react/cjs/react-jsx-runtime.production.js:
    *)
 */
 </script>
+<script>
+/* kj-mobile-pin-sheet: on phones, tapping a map pin opens the pin summary as a readable bottom sheet. */
+(function () {
+  "use strict";
+  if (window.__kjPinSheet) return;
+  window.__kjPinSheet = true;
+  var CSS = "" +
+    ".kj-sheet-backdrop{position:fixed;inset:0;z-index:10040;background:rgba(2,4,12,.45);display:none}" +
+    ".kj-sheet-backdrop.on{display:block}" +
+    "aside.kj-mobile-pin-sheet{position:fixed!important;left:0!important;right:0!important;bottom:0!important;top:auto!important;width:100%!important;max-width:100%!important;height:62vh!important;height:62dvh!important;max-height:66dvh!important;min-height:0!important;z-index:10050!important;overflow-y:auto!important;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;border-radius:20px 20px 0 0!important;border-top:1px solid rgba(226,177,90,.55)!important;background:#0c111a!important;box-shadow:0 -18px 50px rgba(0,0,0,.65)!important;padding:52px 12px calc(20px + env(safe-area-inset-bottom))!important;touch-action:pan-y}" +
+    ".kj-sheet-bar{position:fixed;left:0;right:0;z-index:10060;display:none;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px 6px;pointer-events:none}" +
+    ".kj-sheet-bar.on{display:flex}" +
+    ".kj-sheet-bar button{pointer-events:auto;min-height:38px;padding:6px 13px;border-radius:999px;border:1px solid rgba(226,177,90,.7);background:rgba(16,21,30,.97);color:#f6f0e6;font:700 13px/1.2 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;cursor:pointer;touch-action:manipulation;box-shadow:0 4px 14px rgba(0,0,0,.45)}" +
+    ".kj-sheet-handle{position:absolute;left:50%;top:7px;transform:translateX(-50%);width:44px;height:5px;border-radius:3px;background:rgba(255,255,255,.32);pointer-events:none}";
+  var st = document.createElement("style");
+  st.textContent = CSS;
+  document.head.appendChild(st);
+
+  function phoneSheetMode() {
+    var w = window.innerWidth, h = window.innerHeight;
+    if (w >= 960) return false;
+    if (w >= 700 && h >= 900) return false;
+    return true;
+  }
+  var panel = null, backdrop, bar, open = false;
+  function detailCard() {
+    if (!panel) return null;
+    var first = panel.firstElementChild;
+    if (!first || !first.querySelector("h2")) return null;
+    return first;
+  }
+  function closeButton() {
+    var card = detailCard();
+    if (!card) return null;
+    var btns = card.querySelectorAll("button");
+    for (var i = 0; i < btns.length; i++) if ((btns[i].textContent || "").trim() === "Close") return btns[i];
+    return null;
+  }
+  function closeSheet() { var c = closeButton(); if (c) c.click(); }
+  function buildChrome() {
+    backdrop = document.createElement("div");
+    backdrop.className = "kj-sheet-backdrop";
+    backdrop.setAttribute("data-pin-sheet-backdrop", "true");
+    backdrop.addEventListener("click", closeSheet);
+    backdrop.addEventListener("touchstart", function (e) { e.preventDefault(); closeSheet(); }, { passive: false });
+    document.body.appendChild(backdrop);
+    bar = document.createElement("div");
+    bar.className = "kj-sheet-bar";
+    bar.setAttribute("data-pin-sheet-bar", "true");
+    var back = document.createElement("button");
+    back.type = "button"; back.textContent = "\u2039 Back to Map";
+    back.addEventListener("click", closeSheet);
+    var x = document.createElement("button");
+    x.type = "button"; x.textContent = "\u2715 Close"; x.setAttribute("aria-label", "Close summary");
+    x.addEventListener("click", closeSheet);
+    bar.appendChild(back); bar.appendChild(x);
+    document.body.appendChild(bar);
+    var sy = null, sx = null;
+    document.addEventListener("touchstart", function (e) {
+      if (!open || !panel || !panel.contains(e.target) || e.touches.length !== 1) { sy = null; return; }
+      sy = e.touches[0].clientY; sx = e.touches[0].clientX;
+    }, { passive: true });
+    document.addEventListener("touchend", function (e) {
+      if (sy == null || !open) return;
+      var t = e.changedTouches[0];
+      var dy = t.clientY - sy, dx = Math.abs(t.clientX - sx);
+      sy = null;
+      if (dy > 70 && dx < 60 && panel.scrollTop <= 0) closeSheet();
+    }, { passive: true });
+  }
+  function sync() {
+    if (!panel || !panel.isConnected) panel = document.querySelector("aside");
+    if (!panel) return;
+    var want = !!detailCard() && phoneSheetMode();
+    open = want;
+    panel.classList.toggle("kj-mobile-pin-sheet", want);
+    if (want && !panel.querySelector(".kj-sheet-handle")) {
+      var hd = document.createElement("div");
+      hd.className = "kj-sheet-handle";
+      panel.appendChild(hd);
+    }
+    backdrop.classList.toggle("on", want);
+    bar.classList.toggle("on", want);
+    if (want) bar.style.top = Math.max(0, Math.round(window.innerHeight - panel.offsetHeight)) + "px";
+  }
+  var queued = false;
+  function schedule() { if (queued) return; queued = true; requestAnimationFrame(function () { queued = false; sync(); }); }
+  function start() {
+    buildChrome();
+    new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });
+    var lastW = window.innerWidth, lastH = window.innerHeight;
+    window.addEventListener("resize", function () {
+      if (window.innerWidth === lastW && window.innerHeight === lastH) return;
+      lastW = window.innerWidth; lastH = window.innerHeight;
+      schedule();
+    });
+    window.addEventListener("orientationchange", function () { setTimeout(schedule, 250); });
+    sync();
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
+  else start();
+})();
+</script>
 </body>
 </html>
