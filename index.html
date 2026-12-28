@@ -77,5 +77,20 @@ react/cjs/react-jsx-runtime.production.js:
    *)
 */
 </script>
-</body>
+<script>
+(function(){
+  var stop = function(e){
+    if(e.target && e.target.tagName === 'CANVAS'){
+      if(e.type === 'gesturestart' || e.type === 'gesturechange' || e.type === 'gestureend' || (e.touches && e.touches.length >= 2)){
+        e.preventDefault();
+      }
+    }
+  };
+  document.addEventListener('gesturestart', stop, {passive:false});
+  document.addEventListener('gesturechange', stop, {passive:false});
+  document.addEventListener('gestureend', stop, {passive:false});
+  document.addEventListener('touchstart', stop, {passive:false});
+  document.addEventListener('touchmove', stop, {passive:false});
+})();
+</script></body>
 </html>
